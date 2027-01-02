@@ -12,15 +12,15 @@ static int dist[sizeof map];
 static struct state {
 	int bot[sizeof shelter/sizeof shelter[0]];
 	int score, cost, skip;
-} *q[0x100000];
+} *q[0x10000];
 static int n;
-static struct state *seen[2*(sizeof q/sizeof q[0])];
+static struct state *seen[0x80000];
 
 static long long ag = 1, au = 1;
 
 static struct state *
 state(void) {
-	static struct state a[sizeof q/sizeof q[0]];
+	static struct state a[(sizeof seen/sizeof seen[0])/2];
 	static int i;
 	if (i >= sizeof a/sizeof a[0])
 		i = 0;
@@ -54,7 +54,7 @@ pop(void) {
 static int
 push(struct state *new) {
 	unsigned h;
-	int i, par;
+	int i, parent;
 	struct state *tmp;
 	h = 0;
 	for (i = 0; i < nbot; i++)
@@ -77,13 +77,13 @@ push(struct state *new) {
 			new->score = dist[new->bot[i]];
 	new->score += new->cost;
 	q[n++] = new;
-	for (i = n-1; i > 0; i = par) {
-		par = (i-1)/2;
-		if (LT(par, i))
+	for (i = n-1; i > 0; i = parent) {
+		parent = (i-1)/2;
+		if (LT(parent, i))
 			break;
 		tmp = q[i];
-		q[i] = q[par];
-		q[par] = tmp;
+		q[i] = q[parent];
+		q[parent] = tmp;
 	}
 	return 1;
 }
@@ -91,28 +91,28 @@ push(struct state *new) {
 static void
 bfs(int start) {
 	static int q[sizeof map];
-	int h, t, i, j;
+	int dir, h, t, i;
 	q[0] = start;
 	for (h = 0, t = 1; h < t; h++)
-		for (i = 0; i < 4; i++) {
-			j = q[h]+di[i];
-			if (j != start && map[j] != '#' && !dist[j]) {
-				dist[j] = dist[q[h]]+1;
-				q[t++] = j;
+		for (dir = 0; dir < 4; dir++) {
+			i = q[h]+di[dir];
+			if (i != start && map[i] != '#' && !dist[i]) {
+				dist[i] = dist[q[h]]+1;
+				q[t++] = i;
 			}
 		}
 }
 
 static void
-region(int beg, int end) {
+region(int start, int end) {
 	int sum, i, j, k;
-	struct state *cur, *new;
-	for (di[2] = 0; map[beg+di[2]] != '\n'; di[2]++);
+	struct state *old, *new;
+	for (di[2] = 0; map[start+di[2]] != '\n'; di[2]++);
 	di[2]++;
 	di[3] = -di[2];
 	new = state();
 	nbot = j = 0;
-	for (i = beg; i < end; i++)
+	for (i = start; i < end; i++)
 		switch (map[i]) {
 		case '@': new->bot[nbot++] = i; break;
 		case 'S': shelter[j++] = i; break;
@@ -129,17 +129,17 @@ region(int beg, int end) {
 	push(new);
 	new = state();
 	while (n > 0) {
-		cur = pop();
-		if (cur->cost == cur->score) {
-			au *= cur->cost;
+		old = pop();
+		if (old->cost == old->score) {
+			au *= old->cost;
 			break;
 		}
 		for (i = 0; i < 4; i++) {
 			for (j = 0; j < nbot; j++) {
-				k = cur->bot[j];
+				k = old->bot[j];
 				new->bot[j] = map[k+di[i]] != '#' ? k+di[i] : k;
 			}
-			new->cost = cur->cost+1;
+			new->cost = old->cost+1;
 			if (push(new))
 				new = state();
 		}
@@ -148,14 +148,14 @@ region(int beg, int end) {
 
 int
 main(void) {
-	int n, beg, i;
+	int start, n, i;
 	n = fread(map, 1, sizeof map, stdin);
-	beg = 0;
+	start = 0;
 	for (i = 1; i < n; i++)
 		if (map[i] == '\n' && map[i-1] == '\n') {
-			region(beg, i);
-			beg = i+1;
+			region(start, i);
+			start = i+1;
 		}
-	region(beg, i);
+	region(start, i);
 	printf("%lld\n%lld\n", ag, au);
 }
